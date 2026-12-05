@@ -21,6 +21,10 @@ STAGES = {
     'benchmark': [('06_benchmark20.py', p, cv) for p in ['N', 'P'] for cv in ['random5', 'LOCO']],
     'longitudinal': [('19_panel_check.py',), ('20_panel_event.py',)],
     'transfer': [('21_transfer_calibration_summary.py',)],
+    'robustness': [('22_robustness_checks.py',)],
+    'bootstrap': [('23_full_bootstrap.py', '100')],
+    'mechanisms': [('24_mechanisms.py',)],
+    'within-support': [('25_within_support_refutation.py',)],
 }
 
 def main():
