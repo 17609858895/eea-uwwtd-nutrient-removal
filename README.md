@@ -46,5 +46,6 @@ Other stages, in run order:
 | `bootstrap` | Full-pipeline country bootstrap |
 | `mechanisms` | Concentrations and pass-through by plant setting |
 | `within-support` | Placebo and UV checks within the joint support |
+| `support-checks` | Concentrations, direct scores and country pass-through within the joint support |
 
 Add `--dry-run` to print a stage's commands without running them. Results are written to `analysis/results/`.

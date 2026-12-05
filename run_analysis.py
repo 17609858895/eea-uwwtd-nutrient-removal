@@ -25,6 +25,7 @@ STAGES = {
     'bootstrap': [('23_full_bootstrap.py', '100')],
     'mechanisms': [('24_mechanisms.py',)],
     'within-support': [('25_within_support_refutation.py',)],
+    'support-checks': [('26_support_checks.py',)],
 }
 
 def main():
