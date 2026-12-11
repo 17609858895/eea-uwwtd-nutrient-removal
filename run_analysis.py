@@ -11,6 +11,7 @@ STAGES = {
     'support': [('04b_causal_stable.py',)],
     'main': [('11_final_estimates.py', 'lgbm', '10')],
     'decomposition': [('18_ef_decomposition.py',)],
+    'load-weighted': [('27_load_weighted.py',)],
     'influent': [('08_sensitivity_influent.py',)],
     'reporting': [('09_mnar_tipping_point.py',)],
     'placebo': [('10_placebo_support.py',)],

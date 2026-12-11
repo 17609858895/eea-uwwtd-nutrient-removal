@@ -32,6 +32,7 @@ Other stages, in run order:
 |---|---|
 | `support` | Reference nuisance models used by the simulation and sensitivity stages |
 | `decomposition` | Discharge with and without nutrient removal (pass-through) |
+| `load-weighted` | Arithmetic-scale treatment-state means and contrasts for Table S20 |
 | `influent` | Influent-based specifications |
 | `reporting` | Sensitivity to selective reporting |
 | `placebo` | Permuted-treatment checks |
@@ -48,3 +49,5 @@ Other stages, in run order:
 | `within-support` | Placebo and UV checks within the joint support |
 
 Add `--dry-run` to print a stage's commands without running them. Results are written to `analysis/results/`.
+
+To reproduce Table S20 from the 2022 release, run the `prepare` command above, then `python run_analysis.py load-weighted`. The 24 estimates, confidence limits and effective sample sizes are written to `analysis/results/27_load_weighted.csv`. The stage fits its own nuisance models.
