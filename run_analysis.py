@@ -16,6 +16,7 @@ STAGES = {
     'reporting': [('09_mnar_tipping_point.py',)],
     'placebo': [('10_placebo_support.py',)],
     'confounding': [('12_ovb_sensitivity.py',)],
+    'eu-scenarios': [('28_eu_scenarios.py',), ('28b_large_plants.py',)],
     'scenario': [('13_final_policy.py', '200')],
     'learner': [('11_final_estimates.py', 'sl', '3'), ('11b_learner_sensitivity.py',)],
     'simulation': [('05_semisynthetic.py',)],

@@ -18,7 +18,6 @@ from joblib import Parallel, delayed
 from common import load, RES
 from causal_core import add_context, prepare, clf, reg, weighted_se, PLANT_X, joint_support, labelled_country
 
-B = int(sys.argv[1]) if len(sys.argv) > 1 else 100
 EF = {"N": 1 - (1 - 0.80) / (1 - 0.55), "P": 1 - (1 - 0.90) / (1 - 0.60)}
 SCOPES = [(">=10k p.e.", 1e4), (">=150k p.e.", 1.5e5)]
 
@@ -29,7 +28,7 @@ def cate_model(seed=0):
                              verbose=-1, random_state=seed, n_jobs=4)
 
 
-def replicate(d, X_cols, orig, b, ef):
+def replicate(d, X_cols, orig, b, ef, threads=4):
     rng = np.random.default_rng(1000 + b)
     cs = np.unique(d.country.values)
     parts = [d[d.country == k].assign(cluster=f"{k}#{j}") for j, k in enumerate(rng.choice(cs, len(cs), replace=True))]
@@ -41,13 +40,13 @@ def replicate(d, X_cols, orig, b, ef):
     e = np.zeros(n); pi1 = np.ones(n); pi0 = np.ones(n); mu1 = np.zeros(n); mu0 = np.zeros(n); off = np.zeros(n)
     for f in range(5):
         tr, te = np.where(fold != f)[0], np.where(fold == f)[0]
-        e[te] = clf(b).fit(X[tr], T[tr]).predict_proba(X[te])[:, 1]
-        m = clf(b).fit(np.c_[X, T][tr], R[tr])
+        e[te] = clf(b).set_params(n_jobs=threads).fit(X[tr], T[tr]).predict_proba(X[te])[:, 1]
+        m = clf(b).set_params(n_jobs=threads).fit(np.c_[X, T][tr], R[tr])
         pi1[te] = m.predict_proba(np.c_[X[te], np.ones(len(te))])[:, 1]
         pi0[te] = m.predict_proba(np.c_[X[te], np.zeros(len(te))])[:, 1]
         for t, store in [(1, mu1), (0, mu0)]:
             idx = tr[(T[tr] == t) & (R[tr] == 1)]
-            m = reg(b).fit(np.c_[X, S][idx], Y[idx])
+            m = reg(b).set_params(n_jobs=threads).fit(np.c_[X, S][idx], Y[idx])
             store[te] = m.predict(np.c_[X[te], np.zeros((len(te), 2))])
             obs = (T[te] == t) & (R[te] == 1)
             off[te[obs]] = m.predict(np.c_[X[te], S[te]][obs]) - store[te[obs]]
@@ -61,14 +60,14 @@ def replicate(d, X_cols, orig, b, ef):
     Xo = orig["X"]; tau = np.zeros(len(Xo))
     for f in range(5):
         tr = si[fold[si] != f]
-        tau += cate_model(b).fit(X[tr], ph[tr], sample_weight=h[tr]).predict(Xo) / 5
+        tau += cate_model(b).set_params(n_jobs=threads).fit(X[tr], ph[tr], sample_weight=h[tr]).predict(Xo) / 5
     # full-sample nuisances for the original targets: support status, source offset and control mean
-    eo = np.clip(clf(b).fit(X, T).predict_proba(Xo)[:, 1], 0.02, 0.98)
-    mr = clf(b).fit(np.c_[X, T], R)
+    eo = np.clip(clf(b).set_params(n_jobs=threads).fit(X, T).predict_proba(Xo)[:, 1], 0.02, 0.98)
+    mr = clf(b).set_params(n_jobs=threads).fit(np.c_[X, T], R)
     p1o = np.clip(mr.predict_proba(np.c_[Xo, np.ones(len(Xo))])[:, 1], 0.02, 1)
     p0o = np.clip(mr.predict_proba(np.c_[Xo, np.zeros(len(Xo))])[:, 1], 0.02, 1)
     idx0 = np.where((T == 0) & (R == 1))[0]
-    m0 = reg(b).fit(np.c_[X, S][idx0], Y[idx0])
+    m0 = reg(b).set_params(n_jobs=threads).fit(np.c_[X, S][idx0], Y[idx0])
     mu0o = m0.predict(np.c_[Xo, np.zeros((len(Xo), 2))])
     offo = m0.predict(np.c_[Xo, orig["S"]]) - mu0o
     smear = np.mean(10 ** (Y[idx0] - off[idx0] - mu0[idx0]))
@@ -82,10 +81,15 @@ def replicate(d, X_cols, orig, b, ef):
         out.update({f"{scope}|total": redt[m].sum(), f"{scope}|supported": redt[m & supo].sum(),
                     f"{scope}|transported": redt[m & ~supo].sum(), f"{scope}|EF": ef * base[m].sum(),
                     f"{scope}|supported_share_load": orig["load"][m & supo].sum() / orig["load"][m].sum()})
+    # Preserve the original evaluation groups when comparing policy assumptions.
+    for name, mask in orig.get("fixed_groups", {}).items():
+        out[f"fixed|{name}|baseline"] = base[mask].sum()
+        out[f"fixed|{name}|reduction"] = redt[mask].sum()
     return out
 
 
 if __name__ == "__main__":
+    B = int(sys.argv[1]) if len(sys.argv) > 1 else 100
     reps, summ = [], []
     for P in ["N", "P"]:
         treat, other = ("f_NRemoval", "f_PRemoval") if P == "N" else ("f_PRemoval", "f_NRemoval")
